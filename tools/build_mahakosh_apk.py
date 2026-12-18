@@ -148,48 +148,70 @@ def fill_missing_r_java_stubs(by_pkg: dict[str, dict[str, set[str]]], gen_dir: P
 
 
 def compile_native_core() -> Path:
-    print("[1/6] Compiling C++20 native core (libsuryachandra.so) & running unit tests...", flush=True)
+    print("[1/6] Compiling Swiss Ephemeris + Argon2id + C++20 core & running unit tests...", flush=True)
     cpp_dir = ROOT / "app/src/main/cpp"
     inc_dir = cpp_dir / "include"
+    swe_dir = cpp_dir / "third_party/swisseph"
+    arg_dir = cpp_dir / "third_party/argon2"
+    obj_dir = BUILD_DIR / "obj"
+    obj_dir.mkdir(parents=True, exist_ok=True)
+
+    c_objs: list[str] = []
+    for f in ("swecl", "swedate", "swehel", "swehouse", "swejpl", "swemmoon", "swemplan", "sweph", "swephlib"):
+        obj = obj_dir / f"{f}.o"
+        subprocess.run([
+            "clang", "-O2", "-fPIC", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2",
+            f"-I{swe_dir}", "-c", str(swe_dir / f"{f}.c"), "-o", str(obj),
+        ], check=True)
+        c_objs.append(str(obj))
+
+    for f in ("argon2", "core", "thread", "encoding", "ref"):
+        obj = obj_dir / f"arg_{f}.o"
+        subprocess.run([
+            "clang", "-O2", "-fPIC", "-DARGON2_NO_THREADS=0",
+            f"-I{arg_dir / 'include'}", f"-I{arg_dir / 'src'}",
+            "-c", str(arg_dir / "src" / f"{f}.c"), "-o", str(obj),
+        ], check=True)
+        c_objs.append(str(obj))
+
+    blake_obj = obj_dir / "arg_blake2b.o"
+    subprocess.run([
+        "clang", "-O2", "-fPIC",
+        f"-I{arg_dir / 'include'}", f"-I{arg_dir / 'src'}",
+        "-c", str(arg_dir / "src/blake2/blake2b.c"), "-o", str(blake_obj),
+    ], check=True)
+    c_objs.append(str(blake_obj))
+
     core_srcs = [
-        str(cpp_dir / "src" / f) for f in (
-            "ephemeris_engine.cpp", "solar_lunar_calendar.cpp", "panchanga_eclipses.cpp",
-            "kundali_varga.cpp", "shadbala_ashtakavarga.cpp", "dasha_returns.cpp",
-            "compatibility_muhurta.cpp", "wmm_vastu.cpp", "cheena_cv_parser.cpp",
-            "vault_crypto.cpp"
-        )
+        str(cpp_dir / "src" / f)
+        for f in ("astro.cpp", "calendar.cpp", "jyotish.cpp", "imageproc.cpp", "kdf.cpp")
     ]
+    inc_flags = [f"-I{inc_dir}", f"-I{swe_dir}", f"-I{arg_dir / 'include'}"]
 
     # Run native C++20 unit tests
-    test_bin = BUILD_DIR / "test_mahakosh_core"
-    subprocess.run(
-        [
-            "clang++", "-std=c++20", "-O2", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2",
-            "-Wformat", "-Wformat-security", "-Wall", "-Wextra",
-            f"-I{inc_dir}", *core_srcs, str(cpp_dir / "tests/test_mahakosh_core.cpp"),
-            "-o", str(test_bin), f"-L{PC_LIB}", "-lc++_shared", "-lm",
-        ],
-        check=True,
-    )
+    test_bin = BUILD_DIR / "test_mk_core"
+    subprocess.run([
+        "clang++", "-std=c++20", "-O2", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2",
+        "-Wformat", "-Wformat-security", "-Wall", "-Wextra",
+        *inc_flags, *core_srcs, str(cpp_dir / "tests/test_mk_core.cpp"), *c_objs,
+        "-o", str(test_bin), f"-L{PC_LIB}", "-lc++_shared", "-lm",
+    ], check=True)
     t_res = subprocess.run(["pc-run", str(test_bin)], capture_output=True, text=True, check=True)
     if '"exitCode": 0' not in t_res.stdout and '"exitCode":0' not in t_res.stdout:
         raise RuntimeError(f"C++20 unit tests failed:\n{t_res.stdout}")
-    print("      C++20 core unit tests PASSED.", flush=True)
+    print("      SwissEph + Argon2id + C++20 unit tests PASSED.", flush=True)
 
     # Build hardened Android arm64-v8a JNI shared library
     so_out = BUILD_DIR / "jniLibs/arm64-v8a/libsuryachandra.so"
     so_out.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        [
-            "clang++", "-std=c++20", "-shared", "-fPIC", "-O2",
-            "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2",
-            "-Wformat", "-Wformat-security", "-fvisibility=hidden",
-            "-Wl,-z,relro", "-Wl,-z,now", "-Wl,-z,noexecstack",
-            f"-I{inc_dir}", *core_srcs, str(cpp_dir / "src/jni_bridge.cpp"),
-            "-o", str(so_out), f"-L{PC_LIB}", "-lc++_shared", "-llog", "-landroid", "-ljnigraphics", "-lm",
-        ],
-        check=True,
-    )
+    subprocess.run([
+        "clang++", "-std=c++20", "-shared", "-fPIC", "-O2",
+        "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2",
+        "-Wformat", "-Wformat-security", "-fvisibility=hidden",
+        "-Wl,-z,relro", "-Wl,-z,now", "-Wl,-z,noexecstack",
+        *inc_flags, *core_srcs, str(cpp_dir / "src/jni_bridge.cpp"), *c_objs,
+        "-o", str(so_out), f"-L{PC_LIB}", "-lc++_shared", "-llog", "-landroid", "-ljnigraphics", "-lm",
+    ], check=True)
     shutil.copy2(PC_LIB / "libc++_shared.so", so_out.parent / "libc++_shared.so")
     print(f"      Built {so_out.name} ({so_out.stat().st_size // 1024} KB)", flush=True)
     return so_out.parent

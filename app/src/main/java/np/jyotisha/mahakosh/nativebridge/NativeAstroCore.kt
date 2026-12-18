@@ -1,5 +1,6 @@
 package np.jyotisha.mahakosh.nativebridge
 
+import org.json.JSONArray
 import org.json.JSONObject
 
 data class ObserverLocation(
@@ -15,29 +16,44 @@ object NativeAstroCore {
         System.loadLibrary("suryachandra")
     }
 
-    external fun nativeComputeDailyPanchanga(
-        year: Int, month: Int, day: Int,
-        lat: Double, lon: Double, elev: Double, tzHours: Double,
-        ephemMode: Int, ayanamsaType: Int
+    external fun nativePanchangaForDate(
+        y: Int, m: Int, d: Int,
+        lat: Double, lon: Double, elev: Double, tz: Double,
+        engine: Int, ayanamsa: Int
+    ): String
+
+    external fun nativeBsToGregorian(
+        bsY: Int, bsM: Int, bsD: Int, tz: Double, engine: Int, ayanamsa: Int
+    ): String
+
+    external fun nativeLocalEclipses(
+        y: Int, m: Int, d: Int, lat: Double, lon: Double, elev: Double, count: Int
     ): String
 
     external fun nativeComputeKundali(
-        year: Int, month: Int, day: Int, localHour: Double,
-        lat: Double, lon: Double, elev: Double, tzHours: Double,
-        ephemMode: Int, ayanamsaType: Int, houseSys: Int
+        y: Int, m: Int, d: Int, localHour: Double,
+        lat: Double, lon: Double, elev: Double, tz: Double,
+        engine: Int, ayanamsa: Int, houseSys: Int
     ): String
 
-    external fun nativeComputeAshtakoota(
-        boyJdUt: Double, girlJdUt: Double,
-        lat: Double, lon: Double
+    external fun nativeAshtakoota(
+        by: Int, bm: Int, bd: Int, bHr: Double, bLat: Double, bLon: Double, bTz: Double,
+        gy: Int, gm: Int, gd: Int, gHr: Double, gLat: Double, gLon: Double, gTz: Double,
+        engine: Int, ayanamsa: Int
     ): String
 
-    external fun nativeComputeVastuMagnetic(
-        lat: Double, lon: Double, elev: Double, decYear: Double, rawAzimuth: Double
+    external fun nativeTransitsAndReturns(
+        by: Int, bm: Int, bd: Int, bHr: Double,
+        lat: Double, lon: Double, elev: Double, tz: Double,
+        age: Int, engine: Int, ayanamsa: Int
     ): String
 
-    external fun nativeScanCheenaGrayscale(
-        grayBytes: ByteArray, width: Int, height: Int, ocrHint: String
+    external fun nativeProcessCheenaImage(
+        grayBytes: ByteArray, w: Int, h: Int
+    ): String
+
+    external fun nativeInverseSearch(
+        rashis: IntArray, y0: Int, y1: Int, lat: Double, lon: Double, tz: Double
     ): String
 
     external fun nativeEncryptSpvault(
@@ -49,31 +65,25 @@ object NativeAstroCore {
     ): ByteArray?
 
     fun getDailyPanchanga(
-        year: Int, month: Int, day: Int,
-        loc: ObserverLocation,
-        ephemMode: Int = 0,
-        ayanamsaType: Int = 0
-    ): JSONObject {
-        val raw = nativeComputeDailyPanchanga(
-            year, month, day,
-            loc.latitude, loc.longitude, loc.elevationM, loc.tzOffsetHours,
-            ephemMode, ayanamsaType
-        )
-        return JSONObject(raw)
-    }
+        y: Int, m: Int, d: Int, loc: ObserverLocation, engine: Int = 0, ayanamsa: Int = 0
+    ): JSONObject = JSONObject(
+        nativePanchangaForDate(y, m, d, loc.latitude, loc.longitude, loc.elevationM, loc.tzOffsetHours, engine, ayanamsa)
+    )
+
+    fun bsToGregorian(
+        bsY: Int, bsM: Int, bsD: Int, tz: Double = 5.75, engine: Int = 0, ayanamsa: Int = 0
+    ): JSONObject = JSONObject(nativeBsToGregorian(bsY, bsM, bsD, tz, engine, ayanamsa))
+
+    fun getLocalEclipses(
+        y: Int, m: Int, d: Int, loc: ObserverLocation, count: Int = 4
+    ): JSONArray = JSONArray(
+        nativeLocalEclipses(y, m, d, loc.latitude, loc.longitude, loc.elevationM, count)
+    )
 
     fun getKundali(
-        year: Int, month: Int, day: Int, localHour: Double,
-        loc: ObserverLocation,
-        ephemMode: Int = 0,
-        ayanamsaType: Int = 0,
-        houseSys: Int = 0
-    ): JSONObject {
-        val raw = nativeComputeKundali(
-            year, month, day, localHour,
-            loc.latitude, loc.longitude, loc.elevationM, loc.tzOffsetHours,
-            ephemMode, ayanamsaType, houseSys
-        )
-        return JSONObject(raw)
-    }
+        y: Int, m: Int, d: Int, localHour: Double,
+        loc: ObserverLocation, engine: Int = 0, ayanamsa: Int = 0, houseSys: Int = 0
+    ): JSONObject = JSONObject(
+        nativeComputeKundali(y, m, d, localHour, loc.latitude, loc.longitude, loc.elevationM, loc.tzOffsetHours, engine, ayanamsa, houseSys)
+    )
 }

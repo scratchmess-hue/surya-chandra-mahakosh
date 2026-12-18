@@ -96,7 +96,7 @@ fun MahakoshRootScreen() {
                 0 -> PatroScreen(location, language, isLunarPrimary, ephemMode, useNativeDigits)
                 1 -> KundaliScreen(location, language, ephemMode, useNativeDigits)
                 2 -> CalculatorsScreen(location)
-                3 -> ScannerScreen()
+                3 -> ScannerScreen(location)
                 4 -> VedicMathScreen()
             }
         }
