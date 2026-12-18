@@ -129,12 +129,22 @@ void writeKundaliJson(std::ostringstream& os, const Kundali& k) {
     os << "],\"vimshottari\":[";
     for (size_t i = 0; i < k.vimshottari.size(); ++i) {
         if (i > 0) os << ",";
-        os << "{\"lord\":" << k.vimshottari[i].lord << ",\"start\":" << k.vimshottari[i].start << ",\"end\":" << k.vimshottari[i].end << "}";
+        int sy, sm, sd, ey, em, ed; double sh, eh;
+        revjul(k.vimshottari[i].start + 5.75 / 24.0, sy, sm, sd, sh);
+        revjul(k.vimshottari[i].end + 5.75 / 24.0, ey, em, ed, eh);
+        os << "{\"lord\":" << k.vimshottari[i].lord << ",\"start\":" << k.vimshottari[i].start << ",\"end\":" << k.vimshottari[i].end
+           << ",\"sDate\":\"" << sy << "-" << (sm < 10 ? "0" : "") << sm << "-" << (sd < 10 ? "0" : "") << sd << "\""
+           << ",\"eDate\":\"" << ey << "-" << (em < 10 ? "0" : "") << em << "-" << (ed < 10 ? "0" : "") << ed << "\"}";
     }
     os << "],\"yogini\":[";
     for (size_t i = 0; i < k.yogini.size(); ++i) {
         if (i > 0) os << ",";
-        os << "{\"lord\":" << k.yogini[i].lord << ",\"start\":" << k.yogini[i].start << ",\"end\":" << k.yogini[i].end << "}";
+        int sy, sm, sd, ey, em, ed; double sh, eh;
+        revjul(k.yogini[i].start + 5.75 / 24.0, sy, sm, sd, sh);
+        revjul(k.yogini[i].end + 5.75 / 24.0, ey, em, ed, eh);
+        os << "{\"lord\":" << k.yogini[i].lord << ",\"start\":" << k.yogini[i].start << ",\"end\":" << k.yogini[i].end
+           << ",\"sDate\":\"" << sy << "-" << (sm < 10 ? "0" : "") << sm << "-" << (sd < 10 ? "0" : "") << sd << "\""
+           << ",\"eDate\":\"" << ey << "-" << (em < 10 ? "0" : "") << em << "-" << (ed < 10 ? "0" : "") << ed << "\"}";
     }
     os << "]}";
 }
@@ -411,6 +421,47 @@ Java_np_jyotisha_mahakosh_nativebridge_NativeAstroCore_nativeDecryptSpvault(
     if (!pt.empty()) env->SetByteArrayRegion(ret, 0, static_cast<jsize>(pt.size()), reinterpret_cast<const jbyte*>(pt.data()));
     secureZero(pt.data(), pt.size());
     return ret;
+}
+
+JNIEXPORT jstring JNICALL
+Java_np_jyotisha_mahakosh_nativebridge_NativeAstroCore_nativeDashaSubPeriods(
+    JNIEnv* env, jobject, jint lord, jdouble startJd, jdouble endJd, jboolean yogini
+) {
+    auto subs = subPeriods({lord, startJd, endJd, {}}, yogini == JNI_TRUE);
+    std::ostringstream os;
+    os << "[";
+    for (size_t i = 0; i < subs.size(); ++i) {
+        if (i > 0) os << ",";
+        int sy, sm, sd, ey, em, ed; double sh, eh;
+        revjul(subs[i].start + 5.75 / 24.0, sy, sm, sd, sh);
+        revjul(subs[i].end + 5.75 / 24.0, ey, em, ed, eh);
+        os << "{\"lord\":" << subs[i].lord << ",\"start\":" << subs[i].start << ",\"end\":" << subs[i].end
+           << ",\"sDate\":\"" << sy << "-" << (sm < 10 ? "0" : "") << sm << "-" << (sd < 10 ? "0" : "") << sd << "\""
+           << ",\"eDate\":\"" << ey << "-" << (em < 10 ? "0" : "") << em << "-" << (ed < 10 ? "0" : "") << ed << "\"}";
+    }
+    os << "]";
+    return env->NewStringUTF(os.str().c_str());
+}
+
+JNIEXPORT jstring JNICALL
+Java_np_jyotisha_mahakosh_nativebridge_NativeAstroCore_nativeFindShraddhaDate(
+    JNIEnv* env, jobject, jint gregYear, jint amantaMonth, jint paksha, jint tithi15,
+    jdouble lat, jdouble lon, jdouble elev, jdouble tz
+) {
+    Place pl{std::clamp(lat, -89.9, 89.9), std::clamp(lon, -180.0, 180.0), std::clamp(elev, -500.0, 9000.0), std::clamp(tz, -12.0, 14.0)};
+    Settings s{};
+    int targetTithi30 = (paksha == 0 ? 0 : 15) + std::clamp(tithi15, 1, 15);
+    int dn0 = dayNumber(gregYear, 1, 1);
+    for (int d = 0; d < 366; ++d) {
+        Panchanga P = panchangaForDay(dn0 + d, pl, s, false);
+        if (!P.lunar.adhika && P.lunar.amanta == amantaMonth && P.lunar.tithi == targetTithi30) {
+            std::ostringstream os;
+            os << "{\"found\":true,\"gy\":" << P.gy << ",\"gm\":" << P.gm << ",\"gd\":" << P.gd
+               << ",\"bsY\":" << P.bs.year << ",\"bsM\":" << P.bs.month << ",\"bsD\":" << P.bs.day << "}";
+            return env->NewStringUTF(os.str().c_str());
+        }
+    }
+    return env->NewStringUTF("{\"found\":false}");
 }
 
 } // extern "C"

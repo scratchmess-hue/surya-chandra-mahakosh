@@ -15,6 +15,8 @@ import np.jyotisha.mahakosh.data.AppLanguage
 import np.jyotisha.mahakosh.data.LocalizationManager
 import np.jyotisha.mahakosh.nativebridge.NativeAstroCore
 import np.jyotisha.mahakosh.nativebridge.ObserverLocation
+import np.jyotisha.mahakosh.ui.components.GlassCard
+import np.jyotisha.mahakosh.ui.components.MoonPhaseCanvas
 import np.jyotisha.mahakosh.ui.components.PalpaliDhakaDivider
 import np.jyotisha.mahakosh.ui.theme.HimalDhakaColors
 import java.util.Calendar
@@ -69,6 +71,7 @@ fun PatroScreen(
     val nakIdx = data.optInt("nakIdx", 0).coerceIn(0, 26)
     val vaaraIdx = data.optInt("vaara", 0).coerceIn(0, 6)
     val shakaM = ((if (purnimantaMode) data.optInt("purnimanta", 1) else data.optInt("amanta", 1)) - 1).coerceIn(0, 11)
+    val moonIllum = data.optDouble("moonIllum", 50.0)
 
     val bsMonthName = if (deva) LocalizationManager.BS_MONTHS_NE[bsM] else LocalizationManager.BS_MONTHS_EN[bsM]
     val nsMonthName = when (language) {
@@ -91,168 +94,166 @@ fun PatroScreen(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Date Navigation & Solar/Lunar Summary Card
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-        ) {
-            Column(modifier = Modifier.padding(14.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(onClick = {
-                        val c = Calendar.getInstance().apply { set(gYear, gMonth - 1, gDay); add(Calendar.DAY_OF_MONTH, -1) }
-                        gYear = c.get(Calendar.YEAR); gMonth = c.get(Calendar.MONTH) + 1; gDay = c.get(Calendar.DAY_OF_MONTH)
-                    }) { Text(if (deva) "◀ अघिल्लो" else "◀ Prev") }
+        // Glassmorphic Date & Solar/Lunar Summary Card
+        GlassCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(onClick = {
+                    val c = Calendar.getInstance().apply { set(gYear, gMonth - 1, gDay); add(Calendar.DAY_OF_MONTH, -1) }
+                    gYear = c.get(Calendar.YEAR); gMonth = c.get(Calendar.MONTH) + 1; gDay = c.get(Calendar.DAY_OF_MONTH)
+                }) { Text(if (deva) "◀ अघिल्लो" else "◀ Prev") }
 
-                    Text(
-                        text = fmt("$gYear-${"%02d".format(gMonth)}-${"%02d".format(gDay)}"),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = HimalDhakaColors.SimrikCrimson
-                    )
+                Text(
+                    text = fmt("$gYear-${"%02d".format(gMonth)}-${"%02d".format(gDay)}"),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
 
-                    OutlinedButton(onClick = {
-                        val c = Calendar.getInstance().apply { set(gYear, gMonth - 1, gDay); add(Calendar.DAY_OF_MONTH, 1) }
-                        gYear = c.get(Calendar.YEAR); gMonth = c.get(Calendar.MONTH) + 1; gDay = c.get(Calendar.DAY_OF_MONTH)
-                    }) { Text(if (deva) "अर्को ▶" else "Next ▶") }
-                }
+                OutlinedButton(onClick = {
+                    val c = Calendar.getInstance().apply { set(gYear, gMonth - 1, gDay); add(Calendar.DAY_OF_MONTH, 1) }
+                    gYear = c.get(Calendar.YEAR); gMonth = c.get(Calendar.MONTH) + 1; gDay = c.get(Calendar.DAY_OF_MONTH)
+                }) { Text(if (deva) "अर्को ▶" else "Next ▶") }
+            }
 
-                Spacer(Modifier.height(10.dp))
-                PalpaliDhakaDivider()
-                Spacer(Modifier.height(10.dp))
+            PalpaliDhakaDivider()
 
-                if (!isLunarPrimary) {
-                    Text(
-                        text = "☀️ ${if (deva) "वि.सं." else "BS"} ${fmt("$bsY")} $bsMonthName ${fmt("$bsD")} ($vaaraName)",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 19.sp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "🌙 ${if (deva) "ने.सं." else "NS"} ${fmt("$nsY")} $nsMonthName ${if (pak == 0) (if (deva) "थ्वः" else "Thwa") else (if (deva) "गाः" else "Ga")} ${fmt("$tithiNum")} | ${if (deva) "शक" else "Shaka"} ${fmt("${data.optInt("shakaY")}")} ${if (deva) LocalizationManager.SHAKA_MONTHS_NE[shakaM] else LocalizationManager.SHAKA_MONTHS_EN[shakaM]}",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    Text(
-                        text = "🌙 ${if (deva) "ने.सं." else "NS"} ${fmt("$nsY")} $nsMonthName ${if (pak == 0) (if (deva) "थ्वः" else "Thwa") else (if (deva) "गाः" else "Ga")} ${fmt("$tithiNum")}",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 19.sp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "☀️ ${if (deva) "वि.सं." else "BS"} ${fmt("$bsY")} $bsMonthName ${fmt("$bsD")} ($vaaraName) | Kali ${fmt("${data.optInt("kaliY")}")}",
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                val fests = data.optJSONArray("festivals")
-                if (fests != null && fests.length() > 0) {
-                    Spacer(Modifier.height(6.dp))
-                    val fNames = (0 until fests.length()).mapNotNull { idx ->
-                        val code = fests.optInt(idx, -1)
-                        if (code in LocalizationManager.FESTIVALS_NE.indices) {
-                            if (deva) LocalizationManager.FESTIVALS_NE[code] else LocalizationManager.FESTIVALS_EN[code]
-                        } else null
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    if (!isLunarPrimary) {
+                        Text(
+                            text = "☀️ ${if (deva) "वि.सं." else "BS"} ${fmt("$bsY")} $bsMonthName ${fmt("$bsD")}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "$vaaraName • ${if (deva) "ने.सं." else "NS"} ${fmt("$nsY")} $nsMonthName ${if (pak == 0) (if (deva) "थ्वः" else "Thwa") else (if (deva) "गाः" else "Ga")} ${fmt("$tithiNum")}",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Text(
+                            text = "🌙 ${if (deva) "ने.सं." else "NS"} ${fmt("$nsY")} $nsMonthName ${if (pak == 0) (if (deva) "थ्वः" else "Thwa") else (if (deva) "गाः" else "Ga")} ${fmt("$tithiNum")}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 20.sp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "$vaaraName • ${if (deva) "वि.सं." else "BS"} ${fmt("$bsY")} $bsMonthName ${fmt("$bsD")} | Kali ${fmt("${data.optInt("kaliY")}")}",
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    if (fNames.isNotEmpty()) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer
-                        ) {
-                            Text(
-                                text = "🎉 ${fNames.joinToString(" • ")}",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
-                        }
+                    Text(
+                        text = "${if (deva) "शक" else "Shaka"} ${fmt("${data.optInt("shakaY")}")} ${if (deva) LocalizationManager.SHAKA_MONTHS_NE[shakaM] else LocalizationManager.SHAKA_MONTHS_EN[shakaM]} • Kali ${fmt("${data.optInt("kaliY")}")}",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                MoonPhaseCanvas(illuminationPct = moonIllum, isWaxing = (pak == 0))
+            }
+
+            val fests = data.optJSONArray("festivals")
+            if (fests != null && fests.length() > 0) {
+                val fNames = (0 until fests.length()).mapNotNull { idx ->
+                    val code = fests.optInt(idx, -1)
+                    if (code in LocalizationManager.FESTIVALS_NE.indices) {
+                        if (deva) LocalizationManager.FESTIVALS_NE[code] else LocalizationManager.FESTIVALS_EN[code]
+                    } else null
+                }
+                if (fNames.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Text(
+                            text = "🎉 ${fNames.joinToString(" • ")}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
                     }
                 }
             }
         }
 
-        // Panchanga 5 Limbs Card
-        Card(shape = RoundedCornerShape(16.dp)) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(if (deva) "पञ्चाङ्ग (Swiss Eph)" else "Panchanga (Swiss Eph)", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    TextButton(onClick = { purnimantaMode = !purnimantaMode }) {
-                        Text(if (purnimantaMode) "Purnimanta" else "Amanta", fontSize = 12.sp)
-                    }
+        // Panchanga 5 Limbs
+        GlassCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(if (deva) "पञ्चाङ्ग (Swiss Ephemeris)" else "Panchanga (Swiss Ephemeris)", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                TextButton(onClick = { purnimantaMode = !purnimantaMode }) {
+                    Text(if (purnimantaMode) "Purnimanta" else "Amanta", fontSize = 12.sp)
                 }
-                HorizontalDivider()
-                InfoRow(if (deva) "तिथि (Tithi)" else "Tithi", "$tithiName (${jdToLocalTime(data.optDouble("tithiEnd"))})")
-                InfoRow(if (deva) "नक्षत्र (Nakshatra)" else "Nakshatra", "$nakName (${jdToLocalTime(data.optDouble("nakEnd"))})")
-                InfoRow(if (deva) "चन्द्र प्रकाश" else "Moon Illum.", "${fmt(String.format("%.1f%%", data.optDouble("moonIllum")))} | ${if (data.optBoolean("adhika")) "Adhika Masa" else "Shuddha"}")
-                InfoRow(if (deva) "सूर्योदय / सूर्यास्त" else "Sunrise / Sunset", "${jdToLocalTime(data.optDouble("sunrise"))} / ${jdToLocalTime(data.optDouble("sunset"))}")
-                InfoRow(if (deva) "चन्द्रोदय / चन्द्रास्त" else "Moonrise / Moonset", "${jdToLocalTime(data.optDouble("moonrise"))} / ${jdToLocalTime(data.optDouble("moonset"))}")
-                InfoRow(if (deva) "सूर्य / चन्द्र राशि" else "Sun / Moon Rashi", "${LocalizationManager.RASHI_NE[data.optInt("sunRashi", 0).coerceIn(0,11)]} / ${LocalizationManager.RASHI_NE[data.optInt("moonRashi", 0).coerceIn(0,11)]}")
             }
+            HorizontalDivider()
+            InfoRow(if (deva) "तिथि (Tithi)" else "Tithi", "$tithiName (${jdToLocalTime(data.optDouble("tithiEnd"))})")
+            InfoRow(if (deva) "नक्षत्र (Nakshatra)" else "Nakshatra", "$nakName (${jdToLocalTime(data.optDouble("nakEnd"))})")
+            InfoRow(if (deva) "चन्द्र प्रकाश" else "Moon Illum.", "${fmt(String.format("%.1f%%", moonIllum))} | ${if (data.optBoolean("adhika")) "Adhika Masa" else "Shuddha"}")
+            InfoRow(if (deva) "सूर्योदय / सूर्यास्त" else "Sunrise / Sunset", "${jdToLocalTime(data.optDouble("sunrise"))} / ${jdToLocalTime(data.optDouble("sunset"))}")
+            InfoRow(if (deva) "चन्द्रोदय / चन्द्रास्त" else "Moonrise / Moonset", "${jdToLocalTime(data.optDouble("moonrise"))} / ${jdToLocalTime(data.optDouble("moonset"))}")
+            InfoRow(if (deva) "सूर्य / चन्द्र राशि" else "Sun / Moon Rashi", "${LocalizationManager.RASHI_NE[data.optInt("sunRashi", 0).coerceIn(0,11)]} / ${LocalizationManager.RASHI_NE[data.optInt("moonRashi", 0).coerceIn(0,11)]}")
         }
 
         // Dinamana Muhurtas
-        Card(shape = RoundedCornerShape(16.dp)) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (deva) "मुहूर्त तथा अशुभ काल" else "Muhurta & Inauspicious Times", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                HorizontalDivider()
-                InfoRow("Brahma Muhurta", "${jdToLocalTime(data.optDouble("brahmaStart"))} – ${jdToLocalTime(data.optDouble("brahmaEnd"))}")
-                InfoRow("Abhijit Muhurta", "${jdToLocalTime(data.optDouble("abhijitStart"))} – ${jdToLocalTime(data.optDouble("abhijitEnd"))}")
-                InfoRow("Rahu Kalam", "${jdToLocalTime(data.optDouble("rahuStart"))} – ${jdToLocalTime(data.optDouble("rahuEnd"))}")
-                InfoRow("Yamaganda", "${jdToLocalTime(data.optDouble("yamaStart"))} – ${jdToLocalTime(data.optDouble("yamaEnd"))}")
-                InfoRow("Gulika Kalam", "${jdToLocalTime(data.optDouble("gulikaStart"))} – ${jdToLocalTime(data.optDouble("gulikaEnd"))}")
-            }
+        GlassCard {
+            Text(if (deva) "मुहूर्त तथा अशुभ काल" else "Muhurta & Inauspicious Times", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            HorizontalDivider()
+            InfoRow("Brahma Muhurta", "${jdToLocalTime(data.optDouble("brahmaStart"))} – ${jdToLocalTime(data.optDouble("brahmaEnd"))}")
+            InfoRow("Abhijit Muhurta", "${jdToLocalTime(data.optDouble("abhijitStart"))} – ${jdToLocalTime(data.optDouble("abhijitEnd"))}")
+            InfoRow("Rahu Kalam", "${jdToLocalTime(data.optDouble("rahuStart"))} – ${jdToLocalTime(data.optDouble("rahuEnd"))}")
+            InfoRow("Yamaganda", "${jdToLocalTime(data.optDouble("yamaStart"))} – ${jdToLocalTime(data.optDouble("yamaEnd"))}")
+            InfoRow("Gulika Kalam", "${jdToLocalTime(data.optDouble("gulikaStart"))} – ${jdToLocalTime(data.optDouble("gulikaEnd"))}")
         }
 
         // BS <-> AD Calendar Converter
-        Card(shape = RoundedCornerShape(16.dp)) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (deva) "📅 वि.सं. ↔ ई.सं. मिति रूपान्तरक" else "📅 BS ↔ AD Date Converter", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(value = bsConvY, onValueChange = { bsConvY = it }, label = { Text("BS Yr") }, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = bsConvM, onValueChange = { bsConvM = it }, label = { Text("Mo") }, modifier = Modifier.weight(0.7f))
-                    OutlinedTextField(value = bsConvD, onValueChange = { bsConvD = it }, label = { Text("Day") }, modifier = Modifier.weight(0.7f))
-                }
-                Button(
-                    onClick = {
-                        val y = bsConvY.toIntOrNull() ?: 2083
-                        val m = bsConvM.toIntOrNull() ?: 1
-                        val d = bsConvD.toIntOrNull() ?: 1
-                        val r = NativeAstroCore.bsToGregorian(y, m, d, location.tzOffsetHours, ephemMode, 0)
-                        if (r.optBoolean("valid")) {
-                            gYear = r.getInt("gy"); gMonth = r.getInt("gm"); gDay = r.getInt("gd")
-                            convStatus = "Converted to $gYear-${"%02d".format(gMonth)}-${"%02d".format(gDay)} AD (month length: ${r.getInt("monthLen")}d)"
-                        } else {
-                            convStatus = "Invalid BS date for this year/month."
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Jump Patro to BS Date") }
-                if (convStatus.isNotEmpty()) Text(convStatus, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+        GlassCard {
+            Text(if (deva) "📅 वि.सं. ↔ ई.सं. मिति रूपान्तरक" else "📅 BS ↔ AD Date Converter", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(value = bsConvY, onValueChange = { bsConvY = it }, label = { Text("BS Yr") }, modifier = Modifier.weight(1f))
+                OutlinedTextField(value = bsConvM, onValueChange = { bsConvM = it }, label = { Text("Mo") }, modifier = Modifier.weight(0.7f))
+                OutlinedTextField(value = bsConvD, onValueChange = { bsConvD = it }, label = { Text("Day") }, modifier = Modifier.weight(0.7f))
             }
+            Button(
+                onClick = {
+                    val y = bsConvY.toIntOrNull() ?: 2083
+                    val m = bsConvM.toIntOrNull() ?: 1
+                    val d = bsConvD.toIntOrNull() ?: 1
+                    val r = NativeAstroCore.bsToGregorian(y, m, d, location.tzOffsetHours, ephemMode, 0)
+                    if (r.optBoolean("valid")) {
+                        gYear = r.getInt("gy"); gMonth = r.getInt("gm"); gDay = r.getInt("gd")
+                        convStatus = "Converted to $gYear-${"%02d".format(gMonth)}-${"%02d".format(gDay)} AD (month length: ${r.getInt("monthLen")}d)"
+                    } else {
+                        convStatus = "Invalid BS date for this year/month."
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Jump Patro to BS Date") }
+            if (convStatus.isNotEmpty()) Text(convStatus, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
         }
 
         // Upcoming Local Solar & Lunar Eclipses (Swiss Ephemeris)
-        Card(shape = RoundedCornerShape(16.dp)) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (deva) "🌑 आगामी ग्रहण (Local Eclipses)" else "🌑 Upcoming Local Eclipses", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                HorizontalDivider()
-                for (i in 0 until eclipses.length()) {
-                    val e = eclipses.getJSONObject(i)
-                    val kind = when (e.optInt("kind")) {
-                        2 -> "Total"; 1 -> "Annular"; 3 -> "Penumbral"; else -> "Partial"
-                    }
-                    val title = if (e.optBoolean("solar")) "☀️ Surya Grahan ($kind)" else "🌙 Chandra Grahan ($kind)"
-                    InfoRow(title, "Mag ${String.format("%.2f", e.optDouble("magnitude"))} | Peak ${jdToLocalTime(e.optDouble("maxJd"))}")
+        GlassCard {
+            Text(if (deva) "🌑 आगामी ग्रहण (Local Eclipses)" else "🌑 Upcoming Local Eclipses", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            HorizontalDivider()
+            for (i in 0 until eclipses.length()) {
+                val e = eclipses.getJSONObject(i)
+                val kind = when (e.optInt("kind")) {
+                    2 -> "Total"; 1 -> "Annular"; 3 -> "Penumbral"; else -> "Partial"
                 }
+                val title = if (e.optBoolean("solar")) "☀️ Surya Grahan ($kind)" else "🌙 Chandra Grahan ($kind)"
+                InfoRow(title, "Mag ${String.format("%.2f", e.optDouble("magnitude"))} | Peak ${jdToLocalTime(e.optDouble("maxJd"))}")
             }
         }
     }

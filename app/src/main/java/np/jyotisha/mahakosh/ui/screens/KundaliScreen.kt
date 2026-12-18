@@ -1,10 +1,10 @@
 package np.jyotisha.mahakosh.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,6 +21,7 @@ import np.jyotisha.mahakosh.nativebridge.ObserverLocation
 import np.jyotisha.mahakosh.security.EncryptedVaultRepository
 import np.jyotisha.mahakosh.security.SavedCheenaProfile
 import np.jyotisha.mahakosh.ui.components.ChartStyle
+import np.jyotisha.mahakosh.ui.components.GlassCard
 import np.jyotisha.mahakosh.ui.components.KundaliCanvasView
 import org.json.JSONArray
 import org.json.JSONObject
@@ -41,8 +42,11 @@ fun KundaliScreen(
     var bDay by remember { mutableStateOf("15") }
     var bHour by remember { mutableStateOf("6.25") }
     var chartStyle by remember { mutableStateOf(ChartStyle.NEPALI_DIAMOND) }
-    var vargaIdx by remember { mutableIntStateOf(0) } // 0=D1..15=D60
-    var houseSys by remember { mutableIntStateOf(0) } // 0=Whole, 1=Sripati, 2=Equal, 3=Placidus
+    var vargaIdx by remember { mutableIntStateOf(0) }
+    var houseSys by remember { mutableIntStateOf(0) }
+    var dashaYogini by remember { mutableStateOf(false) }
+    var selectedMahaIdx by remember { mutableIntStateOf(0) }
+    var selectedAntarIdx by remember { mutableIntStateOf(-1) }
     var statusMsg by remember { mutableStateOf("") }
 
     val y = bYear.toIntOrNull()?.coerceIn(1800, 2200) ?: 1995
@@ -56,7 +60,6 @@ fun KundaliScreen(
     val planets = kundali.optJSONArray("planets")
     val vargas = kundali.optJSONArray("vargas")
 
-    // Build a JSONArray of planets mapped to the selected Varga chart (D1..D60)
     val displayPlanets = remember(planets, vargas, vargaIdx) {
         if (vargaIdx == 0 || planets == null || vargas == null || vargaIdx >= vargas.length()) {
             planets
@@ -92,26 +95,22 @@ fun KundaliScreen(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Birth Input Card
-        Card(shape = RoundedCornerShape(16.dp)) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (deva) "जन्म कुण्डली तथा नेपाली चिना" else "Janma Kundali & Nepali Cheena", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                OutlinedTextField(value = personName, onValueChange = { personName = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(value = bYear, onValueChange = { bYear = it }, label = { Text("AD Yr") }, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = bMonth, onValueChange = { bMonth = it }, label = { Text("Mo") }, modifier = Modifier.weight(0.7f))
-                    OutlinedTextField(value = bDay, onValueChange = { bDay = it }, label = { Text("Day") }, modifier = Modifier.weight(0.7f))
-                    OutlinedTextField(value = bHour, onValueChange = { bHour = it }, label = { Text("Hr") }, modifier = Modifier.weight(0.8f))
-                }
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Whole Sign", "Sripati", "Equal", "Placidus").forEachIndexed { idx, lbl ->
-                        FilterChip(selected = houseSys == idx, onClick = { houseSys = idx }, label = { Text(lbl, fontSize = 11.sp) })
-                    }
+        GlassCard {
+            Text(if (deva) "जन्म कुण्डली तथा नेपाली चिना" else "Janma Kundali & Nepali Cheena", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            OutlinedTextField(value = personName, onValueChange = { personName = it }, label = { Text("Name") }, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(value = bYear, onValueChange = { bYear = it }, label = { Text("AD Yr") }, modifier = Modifier.weight(1f))
+                OutlinedTextField(value = bMonth, onValueChange = { bMonth = it }, label = { Text("Mo") }, modifier = Modifier.weight(0.7f))
+                OutlinedTextField(value = bDay, onValueChange = { bDay = it }, label = { Text("Day") }, modifier = Modifier.weight(0.7f))
+                OutlinedTextField(value = bHour, onValueChange = { bHour = it }, label = { Text("Hr") }, modifier = Modifier.weight(0.8f))
+            }
+            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf("Whole Sign", "Sripati", "Equal", "Placidus").forEachIndexed { idx, lbl ->
+                    FilterChip(selected = houseSys == idx, onClick = { houseSys = idx }, label = { Text(lbl, fontSize = 11.sp) })
                 }
             }
         }
 
-        // Chart Style + 16 Shodashvarga Selector
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = chartStyle == ChartStyle.NEPALI_DIAMOND, onClick = { chartStyle = ChartStyle.NEPALI_DIAMOND }, label = { Text("नेपाली चिना", fontSize = 11.sp) })
             FilterChip(selected = chartStyle == ChartStyle.SOUTH_INDIAN, onClick = { chartStyle = ChartStyle.SOUTH_INDIAN }, label = { Text("South Indian", fontSize = 11.sp) })
@@ -124,21 +123,17 @@ fun KundaliScreen(
             }
         }
 
-        Card(shape = RoundedCornerShape(16.dp)) {
-            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Chart: ${vargaLabels[vargaIdx]}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                KundaliCanvasView(planetsJson = displayPlanets, style = chartStyle, useDevanagari = deva)
-                Spacer(Modifier.height(6.dp))
-                InfoRow("वि.सं. / ने.सं.", "BS ${fmt("${kundali.optInt("bsY")}-${kundali.optInt("bsM")}-${kundali.optInt("bsD")}")} | NS ${fmt("${kundali.optInt("nsY")}")}")
-                InfoRow("इष्टकाल (Ishtakala)", fmt("$ghati घटी $pala पला $vipala विपला"))
-                InfoRow("न्वारान अक्षर (Nwaran)", nwaranSyllable)
-                val ganaNames = listOf("Deva", "Manushya", "Rakshasa")
-                val nadiNames = listOf("Adi", "Madhya", "Antya")
-                InfoRow("Gana / Nadi / Manglik", "${ganaNames[kundali.optInt("gana").coerceIn(0,2)]} / ${nadiNames[kundali.optInt("nadi").coerceIn(0,2)]} / ${if (kundali.optBoolean("manglik")) (if (kundali.optBoolean("manglikCancelled")) "Cancelled" else "Yes") else "No"}")
-            }
+        GlassCard {
+            Text("Chart: ${vargaLabels[vargaIdx]}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            KundaliCanvasView(planetsJson = displayPlanets, style = chartStyle, useDevanagari = deva)
+            InfoRow("वि.सं. / ने.सं.", "BS ${fmt("${kundali.optInt("bsY")}-${kundali.optInt("bsM")}-${kundali.optInt("bsD")}")} | NS ${fmt("${kundali.optInt("nsY")}")}")
+            InfoRow("इष्टकाल (Ishtakala)", fmt("$ghati घटी $pala पला $vipala विपला"))
+            InfoRow("न्वारान अक्षर (Nwaran)", nwaranSyllable)
+            val ganaNames = listOf("Deva", "Manushya", "Rakshasa")
+            val nadiNames = listOf("Adi", "Madhya", "Antya")
+            InfoRow("Gana / Nadi / Manglik", "${ganaNames[kundali.optInt("gana").coerceIn(0,2)]} / ${nadiNames[kundali.optInt("nadi").coerceIn(0,2)]} / ${if (kundali.optBoolean("manglik")) (if (kundali.optBoolean("manglikCancelled")) "Cancelled" else "Yes") else "No"}")
         }
 
-        // Save to StrongBox Vault & Export Print-Ready PDF
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
@@ -179,29 +174,92 @@ fun KundaliScreen(
         }
         if (statusMsg.isNotEmpty()) Text(statusMsg, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
 
-        // Planetary Positions + Sarvashtakavarga + Dashas
-        Card(shape = RoundedCornerShape(16.dp)) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("ग्रह स्थिति (Planetary Longitudes & Dignity)", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                HorizontalDivider()
-                val digLabels = listOf("-", "Exalted", "Moola", "Own", "Friend", "Neutral", "Enemy", "Debilitated")
-                if (planets != null) {
-                    for (i in 0 until planets.length()) {
-                        val p = planets.getJSONObject(i)
-                        val rashi = LocalizationManager.RASHI_EN[p.optInt("rashi", 0).coerceIn(0, 11)].substringBefore(" ")
-                        val deg = fmt(String.format("%.2f°", p.optDouble("deg")))
-                        val nak = LocalizationManager.NAKSHATRA_EN[p.optInt("nak", 0).coerceIn(0, 26)]
-                        val ret = if (p.optBoolean("retro")) " (R)" else ""
-                        val dig = digLabels[p.optInt("dignity", 0).coerceIn(0, 7)]
-                        InfoRow("${LocalizationManager.PLANET_NAMES_EN[i]}$ret", "$rashi $deg • $nak P${p.optInt("pada")} [$dig]")
+        // Interactive 3-Level Vimshottari / Yogini Dasha Explorer
+        GlassCard {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(if (dashaYogini) "योगिनी दशा (36y)" else "विंशोत्तरी दशा (120y)", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                TextButton(onClick = { dashaYogini = !dashaYogini; selectedMahaIdx = 0; selectedAntarIdx = -1 }) {
+                    Text(if (dashaYogini) "Switch to Vimshottari" else "Switch to Yogini", fontSize = 12.sp)
+                }
+            }
+            HorizontalDivider()
+            val yoginiNames = listOf("Mangala", "Pingala", "Dhanya", "Bhramari", "Bhadrika", "Ulka", "Siddha", "Sankata")
+            val mahaArr = kundali.optJSONArray(if (dashaYogini) "yogini" else "vimshottari")
+            if (mahaArr != null && mahaArr.length() > 0) {
+                Text("Tap a Mahadasha to expand Antardasha → Pratyantardasha:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                for (i in 0 until mahaArr.length()) {
+                    val mObj = mahaArr.getJSONObject(i)
+                    val lIdx = mObj.optInt("lord", 0)
+                    val lName = if (dashaYogini) yoginiNames[lIdx.coerceIn(0, 7)] else LocalizationManager.PLANET_NAMES_EN[lIdx.coerceIn(0, 8)]
+                    val isSel = selectedMahaIdx == i
+                    Text(
+                        text = "${if (isSel) "▼" else "▶"} $lName: ${mObj.optString("sDate")} → ${mObj.optString("eDate")}",
+                        fontSize = 13.sp,
+                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selectedMahaIdx = i; selectedAntarIdx = -1 }
+                            .padding(vertical = 3.dp)
+                    )
+                    if (isSel) {
+                        val antars = remember(mObj.toString(), dashaYogini) {
+                            JSONArray(NativeAstroCore.nativeDashaSubPeriods(lIdx, mObj.optDouble("start"), mObj.optDouble("end"), dashaYogini))
+                        }
+                        for (j in 0 until antars.length()) {
+                            val aObj = antars.getJSONObject(j)
+                            val alIdx = aObj.optInt("lord", 0)
+                            val alName = if (dashaYogini) yoginiNames[alIdx.coerceIn(0, 7)] else LocalizationManager.PLANET_NAMES_EN[alIdx.coerceIn(0, 8)]
+                            val aSel = selectedAntarIdx == j
+                            Text(
+                                text = "   ${if (aSel) "▾" else "▸"} $lName/$alName: ${aObj.optString("sDate")} → ${aObj.optString("eDate")}",
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { selectedAntarIdx = if (aSel) -1 else j }
+                                    .padding(vertical = 2.dp)
+                            )
+                            if (aSel) {
+                                val prats = remember(aObj.toString(), dashaYogini) {
+                                    JSONArray(NativeAstroCore.nativeDashaSubPeriods(alIdx, aObj.optDouble("start"), aObj.optDouble("end"), dashaYogini))
+                                }
+                                for (p in 0 until prats.length()) {
+                                    val pObj = prats.getJSONObject(p)
+                                    val plIdx = pObj.optInt("lord", 0)
+                                    val plName = if (dashaYogini) yoginiNames[plIdx.coerceIn(0, 7)] else LocalizationManager.PLANET_NAMES_EN[plIdx.coerceIn(0, 8)]
+                                    Text(
+                                        text = "      • $plName: ${pObj.optString("sDate")} → ${pObj.optString("eDate")}",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
-                Spacer(Modifier.height(6.dp))
-                val sav = kundali.optJSONArray("sav")
-                if (sav != null) {
-                    val savStr = (0 until sav.length()).joinToString(" ") { "${sav.optInt(it)}" }
-                    InfoRow("Sarvashtakavarga (1..12)", savStr)
+            }
+        }
+
+        // Planetary Longitudes + Sarvashtakavarga
+        GlassCard {
+            Text("ग्रह स्थिति (Planetary Longitudes & Dignity)", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            HorizontalDivider()
+            val digLabels = listOf("-", "Exalted", "Moola", "Own", "Friend", "Neutral", "Enemy", "Debilitated")
+            if (planets != null) {
+                for (i in 0 until planets.length()) {
+                    val p = planets.getJSONObject(i)
+                    val rashi = LocalizationManager.RASHI_EN[p.optInt("rashi", 0).coerceIn(0, 11)].substringBefore(" ")
+                    val deg = fmt(String.format("%.2f°", p.optDouble("deg")))
+                    val nak = LocalizationManager.NAKSHATRA_EN[p.optInt("nak", 0).coerceIn(0, 26)]
+                    val ret = if (p.optBoolean("retro")) " (R)" else ""
+                    val dig = digLabels[p.optInt("dignity", 0).coerceIn(0, 7)]
+                    InfoRow("${LocalizationManager.PLANET_NAMES_EN[i]}$ret", "$rashi $deg • $nak P${p.optInt("pada")} [$dig]")
                 }
+            }
+            val sav = kundali.optJSONArray("sav")
+            if (sav != null) {
+                val savStr = (0 until sav.length()).joinToString(" ") { "${sav.optInt(it)}" }
+                InfoRow("Sarvashtakavarga (1..12)", savStr)
             }
         }
     }

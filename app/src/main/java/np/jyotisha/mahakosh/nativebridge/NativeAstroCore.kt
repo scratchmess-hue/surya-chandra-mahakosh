@@ -64,6 +64,15 @@ object NativeAstroCore {
         blobBytes: ByteArray, passphrase: String
     ): ByteArray?
 
+    external fun nativeDashaSubPeriods(
+        lord: Int, startJd: Double, endJd: Double, yogini: Boolean
+    ): String
+
+    external fun nativeFindShraddhaDate(
+        gregYear: Int, amantaMonth: Int, paksha: Int, tithi15: Int,
+        lat: Double, lon: Double, elev: Double, tz: Double
+    ): String
+
     fun getDailyPanchanga(
         y: Int, m: Int, d: Int, loc: ObserverLocation, engine: Int = 0, ayanamsa: Int = 0
     ): JSONObject = JSONObject(

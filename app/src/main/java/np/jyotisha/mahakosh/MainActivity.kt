@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.fragment.app.FragmentActivity
 import np.jyotisha.mahakosh.data.AppLanguage
 import np.jyotisha.mahakosh.data.CheenaPdfExporter
 import np.jyotisha.mahakosh.data.GeoLocationRepository
@@ -21,17 +23,24 @@ import np.jyotisha.mahakosh.nativebridge.ObserverLocation
 import np.jyotisha.mahakosh.security.BiometricGate
 import np.jyotisha.mahakosh.ui.components.MahakoshTopQuickBar
 import np.jyotisha.mahakosh.ui.screens.*
+import np.jyotisha.mahakosh.ui.theme.GlassBackdrop
 import np.jyotisha.mahakosh.ui.theme.HimalDhakaTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Enable FLAG_SECURE by default to protect sensitive Cheenas & Recents preview
         BiometricGate.setScreenSecure(this, true)
 
         setContent {
-            HimalDhakaTheme {
-                MahakoshRootScreen()
+            val sysDark = isSystemInDarkTheme()
+            var darkTheme by remember { mutableStateOf(sysDark) }
+            HimalDhakaTheme(darkTheme = darkTheme) {
+                GlassBackdrop(darkTheme = darkTheme) {
+                    MahakoshRootScreen(
+                        darkTheme = darkTheme,
+                        onToggleTheme = { darkTheme = !darkTheme }
+                    )
+                }
             }
         }
     }
@@ -43,7 +52,10 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun MahakoshRootScreen() {
+fun MahakoshRootScreen(
+    darkTheme: Boolean,
+    onToggleTheme: () -> Unit
+) {
     val context = LocalContext.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var location by remember { mutableStateOf(ObserverLocation()) }
@@ -57,6 +69,7 @@ fun MahakoshRootScreen() {
     val navIcons = listOf("☀️", "🔯", "🧭", "📷", "🧮")
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             MahakoshTopQuickBar(
                 location = location,
@@ -64,6 +77,7 @@ fun MahakoshRootScreen() {
                 isLunarPrimary = isLunarPrimary,
                 ephemMode = ephemMode,
                 useNativeDigits = useNativeDigits,
+                darkTheme = darkTheme,
                 onPickLocation = { showLocationDialog = true },
                 onCycleLanguage = {
                     val vals = AppLanguage.entries
@@ -71,7 +85,8 @@ fun MahakoshRootScreen() {
                 },
                 onToggleCalendarMode = { isLunarPrimary = !isLunarPrimary },
                 onToggleEphemMode = { ephemMode = if (ephemMode == 0) 1 else 0 },
-                onToggleDigits = { useNativeDigits = !useNativeDigits }
+                onToggleDigits = { useNativeDigits = !useNativeDigits },
+                onToggleTheme = onToggleTheme
             )
         },
         bottomBar = {
