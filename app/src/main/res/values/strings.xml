@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">सूर्य-चन्द्र पञ्चाङ्ग महाकोश</string>
+    <string name="app_subtitle">Surya-Chandra Panchanga &amp; Jyotisha Mahakosh</string>
+    <string name="nav_patro">पात्रो</string>
+    <string name="nav_kundali">कुण्डली</string>
+    <string name="nav_calculators">गणना</string>
+    <string name="nav_scanner">स्क्यान</string>
+    <string name="nav_vedic_math">वैदिक गणित</string>
+</resources>

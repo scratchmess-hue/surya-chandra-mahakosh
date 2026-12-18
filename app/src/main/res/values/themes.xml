@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Mahakosh" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@color/deep_vermilion</item>
+        <item name="android:navigationBarColor">@color/lokta_paper</item>
+    </style>
+
+    <style name="Theme.Mahakosh.Splash" parent="Theme.Mahakosh">
+        <item name="android:windowBackground">@color/deep_vermilion</item>
+    </style>
+</resources>
